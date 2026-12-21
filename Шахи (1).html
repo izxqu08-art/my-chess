@@ -1,0 +1,456 @@
+<!doctype html>
+<html lang="uk">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Шахи</title>
+<meta name="claude:search" content="Шахи проти бота з вибором сили або для двох на одному телефоні. Є стартовий екран, запис партії, оцінка ходів і підсумок гри.">
+<style>
+:root{--bg:#eef1f0;--fg:#18231f;--mut:#5d6b65;--lt:#dfe5dc;--dk:#62877a;--card:#fff;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#121a18;--fg:#e5ece9;--mut:#93a49d;--lt:#a9b8af;--dk:#47685d;--card:#1d2825;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#121a18;--fg:#e5ece9;--mut:#93a49d;--lt:#a9b8af;--dk:#47685d;--card:#1d2825;color-scheme:dark}
+*{box-sizing:border-box;margin:0}
+body{background:var(--bg);color:var(--fg);font:16px system-ui,sans-serif;padding:12px}
+main{max-width:480px;margin:auto;display:grid;gap:10px}
+header{display:flex;justify-content:space-between;align-items:center}
+h1{font-size:1.2rem}
+button{font:inherit;border:0;cursor:pointer}
+#ctl button,#review button{padding:8px 12px;border-radius:8px;background:var(--card);color:var(--fg)}
+#new{background:var(--dk);color:#fff;padding:8px 14px;border-radius:8px}
+.wrap{display:grid;grid-template-columns:16px minmax(0,1fr);gap:3px}
+.co{display:flex;color:var(--mut);font-size:12px}
+.co span{flex:1;display:grid;place-items:center}
+#ranks{flex-direction:column}
+#files{grid-column:2}
+.box{container-type:inline-size}
+#board{display:grid;grid-template:repeat(8,minmax(0,1fr))/repeat(8,minmax(0,1fr));width:100%;aspect-ratio:1;transition:transform .7s}
+.sq{position:relative;display:grid;place-items:center;padding:0;min-width:0;min-height:0;overflow:hidden;background:var(--lt);touch-action:manipulation}
+.sq.d{background:var(--dk)}
+.sq.pre{background:#d9636b}
+.sq.sel{background:#e8c547}
+.sq.chk{background:radial-gradient(#e5383b 45%,#e5383b77)}
+.sq.mv::after{content:"";position:absolute;width:28%;height:28%;border-radius:50%;background:#0006}
+.sq.cap{box-shadow:inset 0 0 0 1cqw #d62828}
+.p{font:9.5cqw/1 "Segoe UI Symbol","Noto Sans Symbols2",serif;transition:transform .7s}
+.w{color:#fff;-webkit-text-stroke:1px #111;text-shadow:0 1px 2px #000a}
+.b{color:#111;-webkit-text-stroke:.5px #ddd}
+#bar{height:10px;background:#222;border-radius:5px;overflow:hidden;border:1px solid var(--mut)}
+#fill{height:100%;width:50%;background:#fff;transition:width .5s}
+#info{color:var(--mut);min-height:1.4em}
+#st{font-weight:600}
+ol{background:var(--card);border-radius:8px;padding:8px 8px 8px 40px;max-height:30vh;overflow:auto;font-variant-numeric:tabular-nums}
+li span{display:inline-block;min-width:45%}
+dialog{margin:auto;width:min(92vw,420px);max-height:85vh;overflow:auto;background:var(--card);color:var(--fg);border:0;border-radius:14px;padding:18px;text-align:center}
+dialog::backdrop{background:#000a}
+table{width:100%;border-collapse:collapse;margin:12px 0}
+td,th{padding:4px;border-bottom:1px solid #8884}
+td:first-child{text-align:left}
+#all{text-align:left;padding-left:40px;max-height:none;margin-bottom:12px}
+#all li{padding:2px 0}
+dialog button{background:var(--dk);color:#fff;padding:8px 16px;border-radius:8px;margin:4px}
+.clock{justify-self:end;background:var(--card);padding:4px 14px;border-radius:8px;font:600 1.4rem system-ui;font-variant-numeric:tabular-nums;border:2px solid transparent}
+.clock.on{border-color:var(--dk)}
+.clock.low{color:#e5383b}
+#invite{display:flex;gap:8px}
+#link{flex:1;min-width:0;font:inherit;padding:8px;border-radius:8px;background:var(--card);color:var(--fg);border:1px solid var(--mut)}
+#copy,#ask button{background:var(--dk);color:#fff;padding:8px 14px;border-radius:8px}
+[hidden]{display:none!important}
+#menu{max-width:420px;margin:8vh auto;display:grid;gap:18px}
+#menu label,#opts{display:grid;gap:8px}
+#opts{gap:18px}
+select,#start{font:inherit;padding:12px;border-radius:8px;background:var(--card);color:var(--fg);border:1px solid var(--mut)}
+#start{background:var(--dk);color:#fff}
+input[type=range]{width:100%;accent-color:var(--dk)}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<section id="menu"><h1>Шахи</h1>
+<label>Суперник<select id="mode"><option value="bot">Бот</option><option value="two">Двоє на одному телефоні</option><option value="friend">Гра проти друга</option></select></label>
+<div id="opts"><label id="eloL">Сила бота: <b id="eloText">800</b> Ело<input type="range" id="elo" min="100" max="3200" step="100" value="800"></label>
+<label>Ваш колір<select id="color"><option value="w">Білі</option><option value="b">Чорні</option></select></label></div>
+<label>Час<select id="time"><option value="0">Без часу</option><option value="60">1 хв</option><option value="120">2 хв</option><option value="180">3 хв</option><option value="300">5 хв</option><option value="300+3">5+3</option><option value="600">10 хв</option><option value="900+5">15+5</option><option value="1800">30 хв</option></select></label>
+<button id="start">Почати партію</button></section>
+<main hidden>
+<header><h1>Шахи</h1><button id="new">Нова партія</button></header>
+<div id="st" aria-live="polite"></div>
+<div id="invite" hidden><input id="link" readonly aria-label="Посилання для друга"><button id="copy">Скопіювати</button></div>
+<div id="ask" hidden><span id="askT"></span> <button id="yes">Прийняти</button> <button id="no">Відхилити</button></div>
+<div class="clock" id="clockTop"></div>
+<div class="wrap"><div class="co" id="ranks"></div><div class="box"><div id="board"></div></div><div class="co" id="files"></div></div>
+<div class="clock" id="clockBottom"></div>
+<div id="ctl"><button id="resign">Здатися</button> <button id="draw">Запропонувати нічию</button></div>
+<div id="review" hidden><div id="bar"><div id="fill"></div></div><div id="info"></div><button id="prev">◀ Назад</button> <button id="next">Далі ▶</button></div>
+<ol id="log"></ol>
+</main>
+<dialog id="end"><h2>Гру завершено</h2><p id="result"></p><table id="sum"></table><ol id="all"></ol><button id="analyze">Аналіз</button><button id="rematch">Реванш</button><button id="close">До дошки</button><button id="again">Нова партія</button></dialog>
+<dialog id="promo"><p>Оберіть фігуру</p><button value="q">♛ Ферзь</button><button value="r">♜ Тура</button><button value="b">♝ Слон</button><button value="n">♞ Кінь</button></dialog>
+<script>
+const $=id=>document.getElementById(id);
+const G={k:'♚',q:'♛',r:'♜',b:'♝',n:'♞',p:'♟'},V={p:1,n:3.2,b:3.3,r:5,q:9,k:0};
+const D=[[1,0],[-1,0],[0,1],[0,-1]],X=[[1,1],[1,-1],[-1,1],[-1,-1]],N=[[1,2],[2,1],[-1,2],[-2,1],[1,-2],[2,-1],[-1,-2],[-2,-1]];
+const white=p=>p&&p<'a';
+const at=(r,c)=>r>=0&&r<8&&c>=0&&c<8?r*8+c:-1;
+const name=i=>'abcdefgh'[i%8]+(8-(i>>3));
+
+function attacked(b,sq,w){
+ const r=sq>>3,c=sq%8,is=(i,t)=>i>=0&&b[i]&&white(b[i])===w&&t.includes(b[i].toLowerCase());
+ const pr=r+(w?1:-1);
+ if(is(at(pr,c-1),'p')||is(at(pr,c+1),'p'))return true;
+ if(N.some(([y,x])=>is(at(r+y,c+x),'n'))||[...D,...X].some(([y,x])=>is(at(r+y,c+x),'k')))return true;
+ return [[D,'rq'],[X,'bq']].some(([dirs,t])=>dirs.some(([y,x])=>{
+  for(let k=1;;k++){const i=at(r+y*k,c+x*k);if(i<0)return false;if(b[i])return is(i,t)}
+ }));
+}
+function pseudo(s){
+ const b=s.b,w=s.w,out=[];
+ for(let f=0;f<64;f++){
+  const p=b[f];if(!p||white(p)!==w)continue;
+  const r=f>>3,c=f%8,t=p.toLowerCase();
+  const add=(to,o)=>out.push({f,t:to,p,x:b[to],...o});
+  if(t==='p'){
+   const d=w?-1:1,one=at(r+d,c);
+   if(one>=0&&!b[one]){add(one);const two=at(r+2*d,c);if(r===(w?6:1)&&!b[two])add(two)}
+   for(const dx of[-1,1]){const i=at(r+d,c+dx);if(i<0)continue;
+    if(b[i]&&white(b[i])!==w)add(i);else if(i===s.e)add(i,{ep:true,x:w?'p':'P'})}
+  }else if(t==='n'||t==='k'){
+   for(const[y,x]of t==='n'?N:[...D,...X]){const i=at(r+y,c+x);if(i>=0&&(!b[i]||white(b[i])!==w))add(i)}
+   if(t==='k'&&f===(w?60:4)&&!attacked(b,f,!w)){
+    const R=w?'R':'r';
+    if(s.c.includes(w?'K':'k')&&b[f+3]===R&&!b[f+1]&&!b[f+2]&&!attacked(b,f+1,!w))add(f+2,{castle:1});
+    if(s.c.includes(w?'Q':'q')&&b[f-4]===R&&!b[f-1]&&!b[f-2]&&!b[f-3]&&!attacked(b,f-1,!w))add(f-2,{castle:-1});
+   }
+  }else{
+   for(const[y,x]of t==='r'?D:t==='b'?X:[...D,...X])for(let k=1;;k++){
+    const i=at(r+y*k,c+x*k);if(i<0||(b[i]&&white(b[i])===w))break;add(i);if(b[i])break}
+  }
+ }
+ return out;
+}
+function make(s,m){
+ const b=s.b.slice();b[m.t]=m.p;b[m.f]='';
+ if(m.ep)b[m.t+(s.w?8:-8)]='';
+ if(m.castle){const from=m.castle>0?m.f+3:m.f-4;b[m.f+m.castle]=b[from];b[from]=''}
+ if(m.p.toLowerCase()==='p'&&(m.t<8||m.t>55))b[m.t]=s.w?(m.pr||'q').toUpperCase():m.pr||'q';
+ let c=s.c;
+ for(const[i,k]of[[60,'KQ'],[63,'K'],[56,'Q'],[4,'kq'],[7,'k'],[0,'q']])
+  if(m.f===i||m.t===i)for(const ch of k)c=c.replace(ch,'');
+ return{b,w:!s.w,c,e:m.p.toLowerCase()==='p'&&Math.abs(m.f-m.t)===16?(m.f+m.t)/2:-1};
+}
+const inCheck=(s,w)=>attacked(s.b,s.b.indexOf(w?'K':'k'),!w);
+const legal=s=>pseudo(s).filter(m=>!inCheck(make(s,m),s.w));
+
+function evaluate(s){
+ let v=0,heavy=s.b.filter(p=>p&&'qrbn'.includes(p.toLowerCase())).length;
+ s.b.forEach((p,i)=>{if(!p)return;const t=p.toLowerCase(),w=white(p),r=i>>3,c=i%8;
+  const mid=(3.5-Math.abs(3.5-r)+3.5-Math.abs(3.5-c))/6,adv=w?6-r:r-1;
+  let x=V[t];
+  if(t==='p')x+=adv*.05+(c>1&&c<6?adv*.04:0);
+  else if(t==='n'||t==='b')x+=mid*.3-(r===(w?7:0)?.15:0);
+  else if(t==='q')x+=mid*.05;
+  else if(t==='k')x+=heavy>6?-mid*.5+(r===(w?7:0)&&(c<3||c>5)?.3:0):mid*.4;
+  v+=w?x:-x});
+ return s.w?v:-v;
+}
+const order=ms=>ms.sort((a,b)=>(b.x?10*V[b.x.toLowerCase()]-V[b.p.toLowerCase()]:-99)-(a.x?10*V[a.x.toLowerCase()]-V[a.p.toLowerCase()]:-99));
+function quiet(s,a,b,n){
+ const v=evaluate(s);if(v>=b||n>5)return v;a=Math.max(a,v);
+ for(const m of order(pseudo(s).filter(m=>m.x))){
+  const s2=make(s,m);if(inCheck(s2,s.w))continue;
+  const q=-quiet(s2,-b,-a,n+1);if(q>=b)return q;a=Math.max(a,q);
+ }
+ return a;
+}
+function search(s,d,a,b){
+ const ms=legal(s);
+ if(!ms.length)return inCheck(s,s.w)?-1000-d:0;
+ if(!d)return quiet(s,a,b,0);
+ for(const m of order(ms)){const v=-search(make(s,m),d-1,-b,-a);if(v>=b)return v;a=Math.max(a,v)}
+ return a;
+}
+function judge(s,m){
+ const score=x=>-search(make(s,x),2,-9999,9999);
+ const mine=score(m);let best=mine;
+ for(const x of legal(s)){
+  if(x.f===m.f&&x.t===m.t)continue;
+  const v=-search(make(s,x),2,-9999,-best);if(v>best)best=v;
+ }
+ const loss=best-mine;
+ const after=make(s,m),takers=legal(after).filter(x=>x.t===m.t);
+ const cost=takers.length&&attacked(after.b,m.t,s.w)?Math.min(...takers.map(x=>V[x.p.toLowerCase()])):0;
+ const sac=m.p.toLowerCase()!=='p'&&takers.length&&(m.x?V[m.x.toLowerCase()]:0)-V[m.p.toLowerCase()]+cost<=-1.5;
+ const[mark,text]=loss<.05&&sac&&mine>-.5?['!!','бриліант']:loss<.05||mine>900?['','найкращий хід']:loss<.5?['','добрий хід']:loss<1.2?['?!','неточність']:loss<2.5?['?','помилка']:['??','груба помилка'];
+ return{mark,text,white:s.w?mine:-mine};
+}
+
+let S,sel,moves,log,ply,game=0,over,marks=[];
+const KINDS=['бриліант','найкращий хід','добрий хід','неточність','помилка','груба помилка'];
+function summary(result){
+ $('result').textContent=$('st').textContent+' '+result;
+ $('sum').innerHTML='<tr><th></th><th>Білі</th><th>Чорні</th></tr>'+KINDS.map(k=>`<tr><td>${k}</td>${[0,1].map(side=>`<td>${marks.filter((t,i)=>t===k&&i%2===side).length}</td>`).join('')}</tr>`).join('');
+ $('all').innerHTML=log.map((n,i)=>`<li>${i%2?'чорні':'білі'}: ${n}, ${marks[i]||'без оцінки'}</li>`).join('');
+ $('sum').hidden=$('all').hidden=!marks.length;
+ $('end').showModal();
+}
+let hist=[],evals=[],final,pm,step=0;
+function finish(text,res){over=true;run=false;busy=false;game++;pre=[];sel=-1;flagged=text;$('promo').close();draw();summary(res)}
+function show(k){
+ step=Math.max(0,Math.min(hist.length,k));S=step<hist.length?hist[step].s:final;ply=step;moves=[];flagged=`Аналіз: хід ${step} з ${hist.length}`;draw();
+ const v=step?evals[step-1]:0;
+ $('fill').style.width=50+50*Math.tanh(v/4)+'%';
+ $('info').textContent=step?`${log[step-1]}: ${marks[step-1]}. Оцінка: ${Math.abs(v)>900?'мат':v.toFixed(2)}`:'Початкова позиція';
+}
+$('analyze').onclick=async()=>{
+ $('end').close();const id=game;final=final||S;$('review').hidden=false;$('ctl').hidden=true;
+ for(let i=0;i<hist.length;i++){
+  if(marks[i])continue;
+  $('info').textContent=`Аналізую хід ${i+1} з ${hist.length}…`;
+  await new Promise(r=>setTimeout(r,20));if(id!==game)return;
+  const j=judge(hist[i].s,hist[i].m);marks[i]=j.text;evals[i]=j.white;log[i]=hist[i].n+j.mark;
+ }
+ show(0);
+};
+$('prev').onclick=()=>show(step-1);$('next').onclick=()=>show(step+1);
+$('rematch').onclick=()=>{$('end').close();if(bot)human=!human;reset();botTurn()};
+function twice(id,text,action){
+ const e=$(id),old=e.textContent;
+ e.onclick=()=>{if(over)return;if(e.textContent===text){e.textContent=old;return action()}e.textContent=text;setTimeout(()=>e.textContent=old,4000)};
+}
+let net=null;
+const lose=w=>finish(`${w?'Білі':'Чорні'} здалися`,w?'0–1':'1–0');
+twice('resign','Точно здатися?',()=>lose(bot?human:S.w));
+twice('draw','Суперник згоден? Тисніть',()=>{
+ if(bot&&(S.w===human?-1:1)*evaluate(S)>0){$('st').textContent='Бот відхилив нічию';return}
+ finish('Нічия за згодою','½–½');
+});
+document.querySelectorAll('#promo button').forEach(e=>e.onclick=()=>{$('promo').close();if(!over)play({...pm,pr:e.value})});
+$('close').onclick=()=>$('end').close();
+$('again').onclick=()=>{$('end').close();menu()};
+let bot=false,human=true,elo=800,pre=[];
+let tc=0,inc=0,left=[0,0],last=0,run=false,flagged='',bottom=0;
+function clocks(){
+ [['clockTop',1-bottom],['clockBottom',bottom]].forEach(([id,s])=>{
+  const e=$(id),ms=left[s],sec=ms<20000?(ms/1000).toFixed(1):Math.ceil(ms/1000);
+  e.hidden=!tc;
+  e.textContent=(s?'Чорні ':'Білі ')+(ms<20000?sec:Math.floor(sec/60)+':'+String(sec%60).padStart(2,'0'));
+  e.className='clock'+((S.w?0:1)===s&&!over?' on':'')+(ms<20000?' low':'');
+ });
+}
+function tick(){
+ if(!tc||!run||over)return;
+ const now=Date.now(),s=S.w?0:1;
+ left[s]-=now-last;last=now;
+ if(left[s]>0)return clocks();
+ if(net){left[s]=0;return clocks()}
+ left[s]=0;over=true;busy=false;game++;pre=[];sel=-1;
+ const bare=S.b.filter(p=>p&&white(p)===!!s).length===1;
+ flagged=(s?'У чорних':'У білих')+' закінчився час. '+(bare?'Нічия':'Перемогли '+(s?'білі':'чорні'));
+ draw();summary(bare?'½–½':s?'1–0':'0–1');
+}
+setInterval(tick,100);
+function virtual(){const v=S.b.slice();for(const[f,t]of pre){v[t]=v[f];v[f]=''}return v}
+function can(p,f,t){
+ const y=(t>>3)-(f>>3),x=t%8-f%8,a=Math.abs(x),b=Math.abs(y),k=p.toLowerCase(),d=white(p)?-1:1;
+ if(k==='p')return(y===d&&a<2)||(!x&&y===2*d&&(f>>3)===(d<0?6:1));
+ if(k==='n')return a*b===2;
+ if(k==='b')return a===b;
+ if(k==='r')return!a||!b;
+ if(k==='q')return!a||!b||a===b;
+ return(a<2&&b<2)||(!y&&a===2&&f===(d<0?60:4));
+}
+function premove(i){
+ const v=virtual();
+ if(sel>=0&&i!==sel&&v[sel]&&can(v[sel],sel,i)){pre.push([sel,i]);sel=-1}
+ else if(v[i]&&white(v[i])===human&&i!==sel)sel=i;
+ else{pre=[];sel=-1}
+ draw();
+}
+function runPremove(){
+ if(!bot||!pre.length||S.w!==human)return;
+ const[f,t]=pre.shift(),m=moves.find(m=>m.f===f&&m.t===t);
+ if(m)play(m);else{pre=[];sel=-1;draw()}
+}
+function menu(){leave();game++;run=false;busy=false;$('menu').hidden=false;document.querySelector('main').hidden=true}
+$('mode').onchange=()=>{
+ const m=$('mode').value,f=m==='friend',c=$('color');
+ $('opts').hidden=m==='two';$('eloL').hidden=f;$('start').textContent=f?'Створити гру':'Почати партію';
+ if(f&&c.length<3)c.add(new Option('Випадково','r'));
+ if(!f&&c.length>2)c.remove(2);
+};
+$('elo').oninput=()=>$('eloText').textContent=$('elo').value;
+$('start').onclick=()=>{
+ if($('mode').value==='friend')return create();
+ bot=$('mode').value==='bot';human=!bot||$('color').value==='w';elo=+$('elo').value;
+ [tc,inc=0]=$('time').value.split('+').map(x=>x*1000);
+ $('menu').hidden=true;document.querySelector('main').hidden=false;reset();botTurn();
+};
+async function botPick(){
+ const s=S,list=order([...moves]);
+ const depth=Math.min(tc&&left[S.w?0:1]<60000?2:4,elo<600?1:elo<1500?2:elo<2500?3:4),noise=Math.max(0,(2200-elo)/500);
+ if(Math.random()<(900-elo)/1000)return list[Math.random()*list.length|0];
+ let best,top=-1e9,exact=-1e9;
+ for(const m of list){
+  await new Promise(r=>setTimeout(r));
+  const v=-search(make(s,m),depth-1,-9999,noise?9999:-exact);
+  const n=v+(Math.random()-.5)*2*noise;
+  if(n>top){top=n;best=m;exact=v}
+ }
+ return best;
+}
+function botTurn(){
+ if(!bot||over||S.w===human)return;
+ const id=game;busy=true;$('st').textContent='Бот думає…';
+ setTimeout(async()=>{
+  if(id!==game)return;
+  const start=Date.now(),m=await botPick();
+  setTimeout(()=>{if(id===game){busy=false;play(m)}},Math.max(0,1200-(Date.now()-start)));
+ },150);
+}
+$('st').onclick=()=>{if(over&&!busy)$('end').showModal()};
+const board=$('board'),cells=[];
+for(let i=0;i<64;i++){
+ const e=document.createElement('button');
+ e.onclick=()=>click(i);board.append(e);cells.push(e);
+}
+function reset(){
+ game++;S={b:[...'rnbqkbnr','pppppppp',...Array(32).fill(''),'PPPPPPPP',...'RNBQKBNR'].flatMap(x=>x.length>1?[...x]:[x]),w:true,c:'KQkq',e:-1};
+ sel=-1;pre=[];marks=[];log=[];flagged='';run=false;left=[tc,tc];hist=[];evals=[];final=null;$('review').hidden=true;$('ctl').hidden=false;$('promo').close();ply=0;over=false;moves=legal(S);
+ $('info').textContent='Оцінка: 0.00';$('fill').style.width='50%';draw();
+}
+function draw(){
+ const angle=bot||net?(human?0:180):ply*180,flip=angle%360!==0,check=inCheck(S,S.w);
+ board.style.transform=`rotate(${angle}deg)`;
+ const v=virtual();
+ cells.forEach((e,i)=>{
+  const p=v[i],m=moves.find(m=>m.f===sel&&m.t===i);
+  e.className='sq'+(((i>>3)+i)%2?' d':'')+(i===sel?' sel':'')+(m?(m.x?' cap':' mv'):'')+(check&&p===(S.w?'K':'k')?' chk':'')+(pre.some(x=>x.includes(i))?' pre':'');
+  e.setAttribute('aria-label',name(i)+' '+p);
+  let g=e.firstChild;
+  if(!g){g=document.createElement('span');e.append(g)}
+  g.className='p '+(white(p)?'w':'b');
+  g.textContent=p?G[p.toLowerCase()]+'\uFE0E':'';
+  g.style.transform=`rotate(${-angle}deg)`;
+ });
+ const labels=(id,a)=>$(id).innerHTML=(flip?a.reverse():a).map(x=>`<span>${x}</span>`).join('');
+ labels('ranks',[...'87654321']);labels('files',[...'abcdefgh']);
+ const side=S.w?'білих':'чорних';
+ $('st').textContent=!moves.length?(check?`Мат! Перемогли ${S.w?'чорні':'білі'}`:'Пат. Нічия'):`Хід ${side}${check?', шах':''}`;
+ if(flagged)$('st').textContent=flagged;
+ if(net&&!net.ready&&!over)$('st').textContent=net.msg;
+ bottom=flip?1:0;clocks();
+ $('log').innerHTML='';
+ for(let i=0;i<log.length;i+=2){
+  const li=document.createElement('li');
+  li.innerHTML=`<span>${log[i]}</span><span>${log[i+1]||''}</span>`;$('log').append(li);
+ }
+ $('log').scrollTop=1e6;
+}
+let busy=false;
+function click(i){
+ if(over)return;
+ if(bot&&S.w!==human)return premove(i);
+ if(net&&(!net.ready||S.w!==human))return;
+ if(busy)return;
+ const m=moves.find(m=>m.f===sel&&m.t===i);
+ if(!m){sel=S.b[i]&&white(S.b[i])===S.w&&sel!==i?i:-1;return draw()}
+ if(m.p.toLowerCase()==='p'&&(m.t<8||m.t>55)){pm=m;$('promo').showModal();return}
+ play(m);
+}
+function play(m){
+ tick();if(over)return;
+ left[S.w?0:1]+=inc;last=Date.now();run=true;
+ const before=S,id=game,ply0=hist.length;
+ const check=apply(m);busy=true;draw();
+ if(net)send({t:'move',ply:ply0,m:{f:m.f,t:m.t,pr:m.pr},fen:fen(),end:over?{text:$('st').textContent,res:check?(before.w?'1–0':'0–1'):'½–½'}:null});
+ setTimeout(()=>{busy=false;if(id!==game||net)return;
+  if(over){pre=[];draw();summary(check?(before.w?'1–0':'0–1'):'½–½')}else if(S.w===human||!bot)runPremove();else botTurn();
+ },bot||net?100:750);
+}
+function apply(m){
+ const before=S;
+ S=make(S,m);moves=legal(S);sel=-1;ply++;
+ const check=inCheck(S,S.w),t=m.p.toUpperCase();
+ let n=m.castle?(m.castle>0?'O-O':'O-O-O'):(t==='P'?'':t)+name(m.f)+(m.x?'×':'–')+name(m.t)+(t==='P'&&(m.t<8||m.t>55)?'='+(m.pr||'q').toUpperCase():'');
+ if(check)n+=moves.length?'+':'#';
+ log.push(n);over=!moves.length;hist.push({s:before,m,n});
+ return check;
+}
+$('new').onclick=()=>{
+ if(log.length&&!over&&$('new').textContent==='Нова партія'){
+  $('new').textContent='Точно почати?';setTimeout(()=>$('new').textContent='Нова партія',3000);return;
+ }
+ $('new').textContent='Нова партія';menu();
+};
+
+// ===== Онлайн-гра =====
+const WS_URL='wss://YOUR-SERVER.example';
+const store=(k,v)=>{try{if(v===undefined)return sessionStorage.getItem(k);sessionStorage.setItem(k,v)}catch{return null}};
+const send=o=>net?.ws.readyState===1&&net.ws.send(JSON.stringify(o));
+function fen(){
+ const rows=[0,1,2,3,4,5,6,7].map(r=>S.b.slice(r*8,r*8+8).map(p=>p||'1').join('').replace(/1+/g,x=>x.length));
+ return `${rows.join('/')} ${S.w?'w':'b'} ${S.c||'-'} ${S.e<0?'-':name(S.e)} 0 ${(hist.length>>1)+1}`;
+}
+function board0(){
+ bot=false;$('menu').hidden=true;document.querySelector('main').hidden=false;reset();$('ctl').hidden=true;$('ask').hidden=true;
+}
+function connect(hello){
+ const n=net,ws=n.ws=new WebSocket(WS_URL);
+ ws.onopen=()=>ws.send(JSON.stringify(n.room?{t:'join',room:n.room,token:store('chess-'+n.room)}:hello));
+ ws.onmessage=e=>{if(n===net)receive(JSON.parse(e.data))};
+ ws.onclose=e=>{if(n!==net||n.dead)return;n.ready=false;if(e.code===4000){n.msg='Гру відкрито в іншій вкладці';return draw()}n.msg='Зв’язок втрачено. Підключаємось…';if(!over)$('st').textContent=n.msg;setTimeout(()=>n===net&&connect(hello),2000)};
+}
+function create(){
+ const[t,i=0]=$('time').value.split('+').map(Number),c=$('color').value;
+ net={msg:'Підключення…'};[tc,inc]=[t*1000,i*1000];human=c!=='b';board0();
+ connect({t:'create',time:tc,inc,color:c});
+}
+function leave(){
+ if(!net)return;const n=net;net=null;n.ws.close();$('invite').hidden=$('ask').hidden=true;
+ history.replaceState(null,'',location.pathname);
+}
+function receive(d){
+ if(d.t==='error'){net.dead=true;net.ready=false;net.msg=d.text;$('invite').hidden=true;return draw()}
+ if(d.t==='note'){$('ask').hidden=false;$('yes').hidden=$('no').hidden=true;$('askT').textContent=d.text;return}
+ if(d.t==='joined'){
+  net.room=d.room;store('chess-'+d.room,d.token);
+  history.replaceState(null,'','?room='+d.room);$('link').value=location.href;return;
+ }
+ human=d.color==='w';tc=d.time;inc=d.inc;
+ if(net.no!==d.no||hist.length>d.moves.length){net.no=d.no;net.done=false;$('end').close();board0()}
+ net.ready=d.started&&!d.result;net.msg='Очікуємо друга...';
+ $('invite').hidden=d.started;
+ const review=!$('review').hidden;
+ if(!review){
+  for(const x of d.moves.slice(hist.length)){
+   const m=moves.find(m=>m.f===x.f&&m.t===x.t);
+   if(!m){net.ready=false;flagged='Отримано неможливий хід';break}
+   apply({...m,pr:x.pr});sel=-1;
+  }
+  ply=hist.length;left=[...d.clock];last=Date.now();run=d.moves.length>0&&!d.result;over=!!d.result||!moves.length;
+  $('ctl').hidden=!net.ready;draw();
+ }
+ if(d.result&&!net.done){net.done=true;finish(d.result.text,d.result.res)}
+ const kind=d.draw&&!d.result?'draw':d.rematch?'rematch':null,mine=kind&&d[kind]===d.color;
+ $('ask').hidden=!kind;
+ if(!kind)return;
+ net.kind=kind;$('yes').hidden=$('no').hidden=mine;
+ $('askT').textContent=mine?'Чекаємо на відповідь друга…':kind==='draw'?'Друг пропонує нічию.':'Друг пропонує реванш.';
+ if(!mine)$('end').close();
+}
+$('yes').onclick=()=>send({t:net.kind,ok:true});
+$('no').onclick=()=>send({t:net.kind,ok:false});
+const localDraw=$('draw').onclick,localRematch=$('rematch').onclick;
+twice('resign','Точно здатися?',()=>net?send({t:'resign'}):lose(bot?human:S.w));
+$('draw').onclick=()=>net?send({t:'draw'}):localDraw();
+$('rematch').onclick=()=>{if(!net)return localRematch();$('end').close();send({t:'rematch'})};
+$('copy').onclick=async()=>{
+ const i=$('link');let ok=false;
+ try{await navigator.clipboard.writeText(i.value);ok=true}
+ catch{i.focus();i.select();i.setSelectionRange(0,999);try{ok=document.execCommand('copy')}catch{}}
+ $('copy').textContent=ok?'Скопійовано':'Затисніть посилання';setTimeout(()=>$('copy').textContent='Скопіювати',2500);
+};
+const room=new URLSearchParams(location.search).get('room');
+if(room){net={room,msg:'Підключення…'};board0();connect()}
+</script>
+</body>
+</html>
