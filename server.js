@@ -1,7 +1,10 @@
 // npm i ws  →  node server.js  (Node 18+)
 const http=require('http'),fs=require('fs'),crypto=require('crypto'),{WebSocketServer}=require('ws');
-const server=http.createServer((q,r)=>fs.readFile(__dirname+'/Шахи.html',(e,d)=>{
- r.writeHead(e?404:200,{'content-type':'text/html; charset=utf-8'});r.end(e?'not found':d)}));
+const server=http.createServer((q,r)=>{
+ const file=fs.existsSync(__dirname+'/index.html')?'/index.html':'/Шахи (1).html';
+ fs.readFile(__dirname+file,(e,d)=>{
+  r.writeHead(e?404:200,{'content-type':'text/html; charset=utf-8'});r.end(e?'not found':d)});
+});
 const wss=new WebSocketServer({server,maxPayload:2048}),rooms=new Map();
 const id=n=>crypto.randomBytes(n).toString('hex');
 const send=(ws,o)=>ws?.readyState===1&&ws.send(JSON.stringify(o));
